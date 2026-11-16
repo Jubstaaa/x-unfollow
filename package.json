@@ -1,0 +1,22 @@
+{
+  "name": "x-unfollow",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "playwright": "^1.62.1"
+  },
+  "scripts": {
+    "login": "bun login.ts",
+    "unfollow": "bun unfollow.ts",
+    "unfollow:watch": "HEADFUL=1 bun unfollow.ts",
+    "refollow": "bun refollow.ts",
+    "setup": "bun install && bunx playwright install chromium"
+  }
+}
