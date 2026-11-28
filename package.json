@@ -1,5 +1,11 @@
 {
   "name": "x-unfollow",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Jubstaaa/x-unfollow.git"
+  },
+  "packageManager": "bun@1.4.4",
   "module": "index.ts",
   "type": "module",
   "private": true,
