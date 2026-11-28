@@ -1,7 +1,7 @@
 import type { Locator } from 'playwright'
 
-import { appendFileSync } from 'fs'
-import { join } from 'path'
+import { appendFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { chromium } from 'playwright'
 
 const PROFILE = join(import.meta.dir, '..', 'browser-profile')
