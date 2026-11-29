@@ -4,6 +4,7 @@ import { appendFileSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import { firstPage, LOG, openBrowser, rand } from './lib/browser'
+import { describe, ExitRun } from './lib/exit-run'
 import {
     CONFIRM_SHEET,
     FOLLOW_BUTTON,
@@ -12,18 +13,11 @@ import {
     UNFOLLOW_BUTTON,
     USER_CELL,
 } from './lib/selectors'
+import { type Cell, sweep, type Timeline } from './lib/sweep'
 
 const DAILY_LIMIT = Number(process.env.LIMIT) || 150
 const MAX_STALE_SCROLLS = 5
-
-class ExitRun extends Error {
-    readonly code: number
-
-    constructor(message: string, code: number) {
-        super(message)
-        this.code = code
-    }
-}
+const MAX_CONSECUTIVE_FAILURES = 3
 
 const log = (msg: string) => {
     const line = `${new Date().toISOString()} ${msg}`
@@ -31,17 +25,11 @@ const log = (msg: string) => {
     appendFileSync(LOG, line + '\n')
 }
 
-const describe = (error: unknown) =>
-    (error instanceof Error ? error.message : String(error)).split('\n')[0]
-
 const goto = async (page: Page, url: string) => {
     try {
         await page.goto(url, { waitUntil: 'domcontentloaded' })
-    } catch {
-        throw new ExitRun(
-            'could not connect (no internet?): check the connection and run again',
-            0
-        )
+    } catch (error) {
+        throw new ExitRun(`ERROR: could not open ${url}: ${describe(error)}`, 1)
     }
 }
 
@@ -92,79 +80,40 @@ const unfollow = async (page: Page, cell: Locator) => {
     return false
 }
 
-const processCell = async (
-    page: Page,
-    cell: Locator,
-    processed: Set<string>,
-    count: () => number,
-    onUnfollowed: () => void
-) => {
-    const href = await cell
-        .locator('a[role="link"]')
-        .first()
-        .getAttribute('href', { timeout: 3000 })
-    if (!href) return false
-    const user = href.slice(1)
-    if (processed.has(user)) return false
-    processed.add(user)
+const toCell = (page: Page, cell: Locator): Cell => ({
+    canUnfollow: async () => (await cell.locator(UNFOLLOW_BUTTON).count()) > 0,
+    followsYou: async () => (await cell.locator(FOLLOWS_YOU).count()) > 0,
+    handle: async () => {
+        const href = await cell
+            .locator('a[role="link"]')
+            .first()
+            .getAttribute('href', { timeout: 3000 })
+        return href ? href.slice(1) : null
+    },
+    unfollow: () => unfollow(page, cell),
+})
 
-    try {
-        if ((await cell.locator(FOLLOWS_YOU).count()) > 0) return true
-        if ((await cell.locator(UNFOLLOW_BUTTON).count()) === 0) return true
-
-        if (!(await unfollow(page, cell))) {
-            log(`FAILED @${user}: X did not process the unfollow`)
-            return true
-        }
-        onUnfollowed()
-        log(`unfollowed @${user} (${count()}/${DAILY_LIMIT})`)
-        await sleep(rand(3000, 8000))
-    } catch (error) {
-        log(`ERROR @${user}: ${describe(error)}`)
-    }
-    return true
-}
-
-const sweep = async (page: Page) => {
-    const processed = new Set<string>()
-    let unfollowed = 0
-    let staleScrolls = 0
-
-    while (unfollowed < DAILY_LIMIT && staleScrolls < MAX_STALE_SCROLLS) {
-        let sawNew = false
-        for (const cell of await page.locator(USER_CELL).all()) {
-            if (unfollowed >= DAILY_LIMIT) break
-            try {
-                const isNew = await processCell(
-                    page,
-                    cell,
-                    processed,
-                    () => unfollowed,
-                    () => {
-                        unfollowed++
-                    }
-                )
-                sawNew ||= isNew
-            } catch (error) {
-                log(`ERROR reading a user cell: ${describe(error)}`)
-            }
-        }
-        staleScrolls = sawNew ? 0 : staleScrolls + 1
+const toTimeline = (page: Page): Timeline => ({
+    cells: async () =>
+        (await page.locator(USER_CELL).all()).map(cell => toCell(page, cell)),
+    scroll: async () => {
         await page.mouse.wheel(0, 1400)
         await sleep(rand(1200, 2500))
-    }
-
-    log(
-        `done: ${unfollowed} unfollowed, ${processed.size} accounts scanned${unfollowed >= DAILY_LIMIT ? ' (limit reached, run again to continue)' : ''}`
-    )
-}
+    },
+})
 
 const run = async (ctx: BrowserContext) => {
     const page = await firstPage(ctx)
     const handle = await readHandle(page)
     await goto(page, `https://x.com/${handle}/following`)
     await page.waitForSelector(USER_CELL, { timeout: 30000 })
-    await sweep(page)
+    await sweep(toTimeline(page), {
+        limit: DAILY_LIMIT,
+        log,
+        maxConsecutiveFailures: MAX_CONSECUTIVE_FAILURES,
+        maxStaleScrolls: MAX_STALE_SCROLLS,
+        pauseAfterUnfollow: () => sleep(rand(3000, 8000)),
+    })
 }
 
 const ctx = await openBrowser(process.env.HEADFUL !== '1')
