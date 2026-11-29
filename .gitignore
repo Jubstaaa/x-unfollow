@@ -5,6 +5,7 @@ node_modules
 browser-profile/
 log.txt
 launchd.log
+refollow-later.txt
 
 # output
 out

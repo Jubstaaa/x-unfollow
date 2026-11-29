@@ -1,15 +1,28 @@
 {
     "name": "x-unfollow",
-    "license": "MIT",
+    "private": true,
     "repository": {
         "type": "git",
         "url": "git+https://github.com/Jubstaaa/x-unfollow.git"
     },
-    "packageManager": "bun@1.4.4",
+    "license": "MIT",
     "type": "module",
-    "private": true,
-    "engines": {
-        "node": ">=26"
+    "scripts": {
+        "audit": "bun audit --audit-level=high",
+        "format": "prettier . --write",
+        "format:check": "prettier . --check",
+        "import-cookies": "bun scripts/import-cookies.ts",
+        "lint": "eslint .",
+        "login": "bun scripts/login.ts",
+        "refollow": "bun scripts/refollow.ts",
+        "setup": "bun install && bunx playwright install chromium",
+        "test": "bun test",
+        "typecheck": "tsc --noEmit",
+        "unfollow": "bun scripts/unfollow.ts",
+        "unfollow:watch": "HEADFUL=1 bun scripts/unfollow.ts"
+    },
+    "dependencies": {
+        "playwright": "^1.62.1"
     },
     "devDependencies": {
         "@jubstaa/config": "^3.3.0",
@@ -18,19 +31,8 @@
         "prettier": "^3.10.1",
         "typescript": "npm:@typescript/typescript6@^6.0.2"
     },
-    "dependencies": {
-        "playwright": "^1.62.1"
-    },
-    "scripts": {
-        "login": "bun scripts/login.ts",
-        "unfollow": "bun scripts/unfollow.ts",
-        "unfollow:watch": "HEADFUL=1 bun scripts/unfollow.ts",
-        "refollow": "bun scripts/refollow.ts",
-        "setup": "bun install && bunx playwright install chromium",
-        "format": "prettier . --write",
-        "format:check": "prettier . --check",
-        "lint": "eslint .",
-        "typecheck": "tsc --noEmit",
-        "audit": "bun audit --audit-level=high"
+    "packageManager": "bun@1.4.4",
+    "engines": {
+        "node": ">=26"
     }
 }

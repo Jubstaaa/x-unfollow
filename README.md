@@ -17,9 +17,16 @@ bun run login
 bun run unfollow
 bun run unfollow:watch
 bun run refollow <handle> <handle>
+bun run import-cookies --file cookies.txt
 ```
 
-`unfollow` stops after 150 accounts, or `LIMIT=<n>`, and logs each one to `log.txt`; run it again the next day to continue. `unfollow:watch` does the same with the browser visible. `refollow` follows the handles you pass it again; `refollow-later.txt` is a saved list of such handles.
+`unfollow` stops after 150 accounts, or `LIMIT=<n>`, and logs each one to `log.txt`; run it again the next day to continue. `unfollow:watch` does the same with the browser visible. `refollow` follows the handles you pass it again. Keep a personal list of handles in `refollow-later.txt`; the file is gitignored.
+
+`import-cookies` copies an existing X session into the browser profile instead of logging in. The `auth_token` and `ct0` cookies never go on the command line: set `X_AUTH_TOKEN` (and `X_CT0`) in the environment, or pass `--file <path>` pointing at a file with `auth_token=...` and `ct0=...` lines.
+
+## Development
+
+`bun run test` runs the unit tests; `bun run lint` and `bun run typecheck` check the scripts. The shared browser bootstrap, selectors and cookie handling live in `scripts/lib/`.
 
 ## License
 

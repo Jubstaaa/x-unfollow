@@ -1,41 +1,41 @@
-import { join } from 'node:path'
-import { chromium } from 'playwright'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { parseArgs } from 'node:util'
 
-const PROFILE = join(import.meta.dir, '..', 'browser-profile')
+import { firstPage, openBrowser, rand } from './lib/browser'
+import { PRIMARY_FOLLOW_BUTTON } from './lib/selectors'
 
-const handles = process.argv.slice(2)
+const { positionals: handles } = parseArgs({
+    allowPositionals: true,
+    options: {},
+})
+
 if (!handles.length) {
-    console.log('Kullanım: bun run refollow <handle> <handle> ...')
+    console.error('Usage: bun run refollow <handle> <handle> ...')
     process.exit(1)
 }
 
-const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-const rand = (min: number, max: number) => min + Math.random() * (max - min)
+const ctx = await openBrowser(true)
 
-const ctx = await chromium.launchPersistentContext(PROFILE, {
-    channel: 'chromium',
-    headless: true,
-    viewport: { height: 900, width: 1280 },
-})
-const page = ctx.pages()[0] ?? (await ctx.newPage())
+try {
+    const page = await firstPage(ctx)
 
-for (const handle of handles) {
-    await page.goto(`https://x.com/${handle}`, {
-        waitUntil: 'domcontentloaded',
-    })
-    try {
-        const btn = page
-            .locator('[data-testid="primaryColumn"] [data-testid$="-follow"]')
-            .first()
-        await btn.waitFor({ timeout: 15000 })
-        await btn.click()
-        console.log(`followed @${handle}`)
-    } catch {
-        console.log(
-            `follow butonu bulunamadı @${handle} — zaten takipte olabilir`
-        )
+    for (const handle of handles) {
+        await page.goto(`https://x.com/${handle}`, {
+            waitUntil: 'domcontentloaded',
+        })
+        try {
+            const btn = page.locator(PRIMARY_FOLLOW_BUTTON).first()
+            await btn.waitFor({ timeout: 15000 })
+            await btn.click()
+            console.log(`followed @${handle}`)
+        } catch (error) {
+            const reason = error instanceof Error ? error.message : error
+            console.error(
+                `no follow button for @${handle} (already following?): ${String(reason).split('\n')[0]}`
+            )
+        }
+        await sleep(rand(3000, 6000))
     }
-    await sleep(rand(3000, 6000))
+} finally {
+    await ctx.close()
 }
-
-await ctx.close()
