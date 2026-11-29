@@ -10,7 +10,6 @@ jobs:
     check:
         uses: Jubstaaa/deploy-actions/.github/workflows/quality-gate.yml@bbf771c39e028fce882239cb12d897e14decae60 # v2.6.0
         with:
-            test: false
             build: false
             knip: false
             jscpd: false

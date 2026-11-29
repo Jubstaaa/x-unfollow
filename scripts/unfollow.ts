@@ -1,65 +1,74 @@
-import type { Locator } from 'playwright'
+import type { BrowserContext, Locator, Page } from 'playwright'
 
 import { appendFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { chromium } from 'playwright'
+import { setTimeout as sleep } from 'node:timers/promises'
 
-const PROFILE = join(import.meta.dir, '..', 'browser-profile')
-const LOG = join(import.meta.dir, '..', 'log.txt')
+import { firstPage, LOG, openBrowser, rand } from './lib/browser'
+import {
+    CONFIRM_SHEET,
+    FOLLOW_BUTTON,
+    FOLLOWS_YOU,
+    PROFILE_LINK,
+    UNFOLLOW_BUTTON,
+    USER_CELL,
+} from './lib/selectors'
+
 const DAILY_LIMIT = Number(process.env.LIMIT) || 150
+const MAX_STALE_SCROLLS = 5
+
+class ExitRun extends Error {
+    readonly code: number
+
+    constructor(message: string, code: number) {
+        super(message)
+        this.code = code
+    }
+}
 
 const log = (msg: string) => {
     const line = `${new Date().toISOString()} ${msg}`
     console.log(line)
     appendFileSync(LOG, line + '\n')
 }
-const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-const rand = (min: number, max: number) => min + Math.random() * (max - min)
 
-const ctx = await chromium.launchPersistentContext(PROFILE, {
-    channel: 'chromium',
-    headless: process.env.HEADFUL !== '1',
-    viewport: { height: 900, width: 1280 },
-})
-const page = ctx.pages()[0] ?? (await ctx.newPage())
+const describe = (error: unknown) =>
+    (error instanceof Error ? error.message : String(error)).split('\n')[0]
 
-const goto = async (url: string) => {
+const goto = async (page: Page, url: string) => {
     try {
         await page.goto(url, { waitUntil: 'domcontentloaded' })
     } catch {
-        log(
-            'bağlanamadı (internet yok?) — bağlantıyı kontrol edip tekrar çalıştır'
+        throw new ExitRun(
+            'could not connect (no internet?): check the connection and run again',
+            0
         )
-        await ctx.close()
-        process.exit(0)
     }
 }
 
-await goto('https://x.com/home')
-const profileLink = page.locator('[data-testid="AppTabBar_Profile_Link"]')
-try {
-    await profileLink.waitFor({ timeout: 30000 })
-} catch {
-    log(
-        'ERROR: oturum yok veya düşmüş — `bun run login` çalıştırıp tekrar giriş yap'
-    )
-    await ctx.close()
-    process.exit(1)
+const readHandle = async (page: Page) => {
+    await goto(page, 'https://x.com/home')
+    const profileLink = page.locator(PROFILE_LINK)
+    try {
+        await profileLink.waitFor({ timeout: 30000 })
+    } catch {
+        throw new ExitRun(
+            'ERROR: no session or it expired: run `bun run login` and sign in again',
+            1
+        )
+    }
+    const href = await profileLink.getAttribute('href')
+    if (!href) {
+        throw new ExitRun(
+            'ERROR: could not read the profile link; is the session logged in?',
+            1
+        )
+    }
+    return href.slice(1)
 }
-const profileHref = await profileLink.getAttribute('href')
-if (!profileHref) {
-    console.error('Could not read the profile link; is the session logged in?')
-    await ctx.close()
-    process.exit(1)
-}
-const handle = profileHref.slice(1)
 
-await goto(`https://x.com/${handle}/following`)
-await page.waitForSelector('[data-testid="UserCell"]', { timeout: 30000 })
-
-const unfollow = async (cell: Locator) => {
+const unfollow = async (page: Page, cell: Locator) => {
     for (let attempt = 0; attempt < 3; attempt++) {
-        const btn = cell.locator('[data-testid$="-unfollow"]')
+        const btn = cell.locator(UNFOLLOW_BUTTON)
         if ((await btn.count()) === 0) return false
         const response = page
             .waitForResponse(
@@ -70,12 +79,10 @@ const unfollow = async (cell: Locator) => {
             )
             .catch(() => null)
         await btn.first().click()
-        await page
-            .locator('[data-testid="confirmationSheetConfirm"]')
-            .click({ timeout: 10000 })
+        await page.locator(CONFIRM_SHEET).click({ timeout: 10000 })
         const res = await response
         const flipped = await cell
-            .locator('[data-testid$="-follow"]')
+            .locator(FOLLOW_BUTTON)
             .waitFor({ timeout: 5000 })
             .then(() => true)
             .catch(() => false)
@@ -85,50 +92,88 @@ const unfollow = async (cell: Locator) => {
     return false
 }
 
-const processed = new Set<string>()
-let unfollowed = 0
-let staleScrolls = 0
+const processCell = async (
+    page: Page,
+    cell: Locator,
+    processed: Set<string>,
+    count: () => number,
+    onUnfollowed: () => void
+) => {
+    const href = await cell
+        .locator('a[role="link"]')
+        .first()
+        .getAttribute('href', { timeout: 3000 })
+    if (!href) return false
+    const user = href.slice(1)
+    if (processed.has(user)) return false
+    processed.add(user)
 
-while (unfollowed < DAILY_LIMIT && staleScrolls < 5) {
-    let sawNew = false
-    for (const cell of await page.locator('[data-testid="UserCell"]').all()) {
-        if (unfollowed >= DAILY_LIMIT) break
-        try {
-            const href = await cell
-                .locator('a[role="link"]')
-                .first()
-                .getAttribute('href', { timeout: 3000 })
-            if (!href) continue
-            const user = href.slice(1)
-            if (processed.has(user)) continue
-            processed.add(user)
-            sawNew = true
+    try {
+        if ((await cell.locator(FOLLOWS_YOU).count()) > 0) return true
+        if ((await cell.locator(UNFOLLOW_BUTTON).count()) === 0) return true
 
-            const followsYou = await cell
-                .locator('[data-testid="userFollowIndicator"]')
-                .count()
-            if (followsYou > 0) continue
-
-            const btn = cell.locator('[data-testid$="-unfollow"]')
-            if ((await btn.count()) === 0) continue
-
-            if (!(await unfollow(cell))) {
-                log(`FAILED @${user}: X unfollow'u işlemedi`)
-                continue
-            }
-            unfollowed++
-            log(`unfollowed @${user} (${unfollowed}/${DAILY_LIMIT})`)
-            await sleep(rand(3000, 8000))
-        } catch {
-            continue
+        if (!(await unfollow(page, cell))) {
+            log(`FAILED @${user}: X did not process the unfollow`)
+            return true
         }
+        onUnfollowed()
+        log(`unfollowed @${user} (${count()}/${DAILY_LIMIT})`)
+        await sleep(rand(3000, 8000))
+    } catch (error) {
+        log(`ERROR @${user}: ${describe(error)}`)
     }
-    staleScrolls = sawNew ? 0 : staleScrolls + 1
-    await page.mouse.wheel(0, 1400)
-    await sleep(rand(1200, 2500))
+    return true
 }
 
-log(
-    `bitti: ${unfollowed} unfollow, ${processed.size} hesap tarandı${unfollowed >= DAILY_LIMIT ? ' (limit doldu, devamı için tekrar çalıştır)' : ''}`
-)
-await ctx.close()
+const sweep = async (page: Page) => {
+    const processed = new Set<string>()
+    let unfollowed = 0
+    let staleScrolls = 0
+
+    while (unfollowed < DAILY_LIMIT && staleScrolls < MAX_STALE_SCROLLS) {
+        let sawNew = false
+        for (const cell of await page.locator(USER_CELL).all()) {
+            if (unfollowed >= DAILY_LIMIT) break
+            try {
+                const isNew = await processCell(
+                    page,
+                    cell,
+                    processed,
+                    () => unfollowed,
+                    () => {
+                        unfollowed++
+                    }
+                )
+                sawNew ||= isNew
+            } catch (error) {
+                log(`ERROR reading a user cell: ${describe(error)}`)
+            }
+        }
+        staleScrolls = sawNew ? 0 : staleScrolls + 1
+        await page.mouse.wheel(0, 1400)
+        await sleep(rand(1200, 2500))
+    }
+
+    log(
+        `done: ${unfollowed} unfollowed, ${processed.size} accounts scanned${unfollowed >= DAILY_LIMIT ? ' (limit reached, run again to continue)' : ''}`
+    )
+}
+
+const run = async (ctx: BrowserContext) => {
+    const page = await firstPage(ctx)
+    const handle = await readHandle(page)
+    await goto(page, `https://x.com/${handle}/following`)
+    await page.waitForSelector(USER_CELL, { timeout: 30000 })
+    await sweep(page)
+}
+
+const ctx = await openBrowser(process.env.HEADFUL !== '1')
+try {
+    await run(ctx)
+} catch (error) {
+    if (!(error instanceof ExitRun)) throw error
+    log(error.message)
+    process.exitCode = error.code
+} finally {
+    await ctx.close()
+}

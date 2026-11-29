@@ -1,23 +1,17 @@
-import { join } from 'node:path'
-import { chromium } from 'playwright'
+import { firstPage, openBrowser } from './lib/browser'
+import { PROFILE_LINK } from './lib/selectors'
 
-const PROFILE = join(import.meta.dir, '..', 'browser-profile')
+const ctx = await openBrowser(false)
+const page = await firstPage(ctx)
 
-const ctx = await chromium.launchPersistentContext(PROFILE, {
-    channel: 'chromium',
-    headless: false,
-    viewport: { height: 900, width: 1280 },
-})
-const page = ctx.pages()[0] ?? (await ctx.newPage())
+try {
+    await page.goto('https://x.com/login')
+    console.log(
+        'Sign in to your X account in the window that opened. It closes by itself once the login is detected.'
+    )
 
-await page.goto('https://x.com/login')
-console.log(
-    'Açılan pencerede X hesabına giriş yap. Giriş algılanınca pencere kendiliğinden kapanır.'
-)
-
-await page.waitForSelector('[data-testid="AppTabBar_Profile_Link"]', {
-    timeout: 10 * 60 * 1000,
-})
-console.log('Oturum kaydedildi ✔ Artık unfollow.ts bu oturumu kullanacak.')
-
-await ctx.close()
+    await page.waitForSelector(PROFILE_LINK, { timeout: 10 * 60 * 1000 })
+    console.log('Session saved. unfollow.ts will now use this session.')
+} finally {
+    await ctx.close()
+}

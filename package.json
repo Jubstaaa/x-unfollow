@@ -11,10 +11,12 @@
         "audit": "bun audit --audit-level=high",
         "format": "prettier . --write",
         "format:check": "prettier . --check",
+        "import-cookies": "bun scripts/import-cookies.ts",
         "lint": "eslint .",
         "login": "bun scripts/login.ts",
         "refollow": "bun scripts/refollow.ts",
         "setup": "bun install && bunx playwright install chromium",
+        "test": "bun test",
         "typecheck": "tsc --noEmit",
         "unfollow": "bun scripts/unfollow.ts",
         "unfollow:watch": "HEADFUL=1 bun scripts/unfollow.ts"
