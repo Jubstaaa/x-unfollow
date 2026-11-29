@@ -26,6 +26,8 @@ bun run import-cookies --file cookies.txt
 
 ## Development
 
+Copy `.env.example` to `.env`; Bun loads it for every script. `LIMIT` sets the daily limit, `HEADFUL=1` shows the browser, and `X_AUTH_TOKEN` with `X_CT0` feed `import-cookies`.
+
 `bun run test` runs the unit tests; `bun run lint` and `bun run typecheck` check the scripts. The shared browser bootstrap, selectors and cookie handling live in `scripts/lib/`.
 
 ## License
