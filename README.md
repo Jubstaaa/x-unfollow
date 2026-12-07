@@ -2,6 +2,19 @@
 
 Walks the accounts you follow on X through a logged-in Playwright browser profile and unfollows them, up to a daily limit.
 
+## Architecture
+
+```mermaid
+flowchart LR
+    login[login or import-cookies] --> profile[(browser-profile/)]
+    profile --> pw[Playwright Chromium]
+    unfollow[unfollow, refollow] --> pw
+    pw --> x[x.com following page]
+    unfollow --> log[log.txt]
+```
+
+Each script is a Bun entry point in `scripts/` that launches Chromium with the persistent profile, so the X session survives between runs; the browser bootstrap, selectors and cookie handling are shared in `scripts/lib/`. It drives the web page rather than the API, and the daily limit caps how many accounts one run touches.
+
 ## Getting started
 
 ```bash
@@ -28,8 +41,8 @@ bun run import-cookies --file cookies.txt
 
 Copy `.env.example` to `.env`; Bun loads it for every script. `LIMIT` sets the daily limit, `HEADFUL=1` shows the browser, and `X_AUTH_TOKEN` with `X_CT0` feed `import-cookies`.
 
-`bun run test` runs the unit tests; `bun run lint` and `bun run typecheck` check the scripts. The shared browser bootstrap, selectors and cookie handling live in `scripts/lib/`.
+`bun run test` runs the unit tests; `bun run lint` and `bun run typecheck` check the scripts.
 
 ## License
 
-MIT
+[MIT](LICENSE)
