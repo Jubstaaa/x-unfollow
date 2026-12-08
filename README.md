@@ -17,6 +17,8 @@ Each script is a Bun entry point in `scripts/` that launches Chromium with the p
 
 ## Getting started
 
+The scripts run on the host with [Bun](https://bun.sh), because they drive a Chromium window you sign in to and keep its profile on disk; development needs Docker only (see Development).
+
 ```bash
 bun run setup
 bun run login
@@ -41,7 +43,17 @@ bun run import-cookies --file cookies.txt
 
 Copy `.env.example` to `.env`; Bun loads it for every script. `LIMIT` sets the daily limit, `HEADFUL=1` shows the browser, and `X_AUTH_TOKEN` with `X_CT0` feed `import-cookies`.
 
-`bun run test` runs the unit tests; `bun run lint` and `bun run typecheck` check the scripts.
+Development requires Docker only.
+
+```bash
+docker compose up --watch
+```
+
+This installs the dependencies inside the container and runs the unit tests in watch mode; saving a file reruns them. The first run also installs the lefthook `pre-push` hook, which runs `bun run verify` (format, lint, typecheck and test) in the container before every push; if the hook is missing, write it with `docker compose run --rm dev bunx lefthook install`. Run the same checks by hand with:
+
+```bash
+docker compose run --rm dev bun run verify
+```
 
 ## License
 
