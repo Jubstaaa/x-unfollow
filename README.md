@@ -49,7 +49,7 @@ Development requires Docker only.
 docker compose up --watch
 ```
 
-This installs the dependencies inside the container and runs the unit tests in watch mode; saving a file reruns them. The first run also installs the lefthook `pre-push` hook, which runs `bun run verify` (format, lint, typecheck and test) in the container before every push; if the hook is missing, write it with `docker compose run --rm dev bunx lefthook install`. Run the same checks by hand with:
+This installs the dependencies inside the container and runs the unit tests in watch mode; saving a file reruns them. The first run also installs the lefthook hooks, which run ESLint and Prettier on the staged files before each commit and `typecheck` before each push, in the container; if the hooks are missing, write them with `docker compose run --rm dev bunx lefthook install`. Run the full checks by hand with:
 
 ```bash
 docker compose run --rm dev bun run verify
