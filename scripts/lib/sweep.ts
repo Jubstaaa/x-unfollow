@@ -1,4 +1,4 @@
-import { describe, ExitRun } from './exit-run'
+import { ExitRun, firstLine } from './exit-run'
 
 export interface Cell {
     canUnfollow(): Promise<boolean>
@@ -47,7 +47,7 @@ export const sweep = async (timeline: Timeline, options: SweepOptions) => {
             await options.pauseAfterUnfollow()
             return 'unfollowed'
         } catch (error) {
-            log(`ERROR @${user}: ${describe(error)}`)
+            log(`ERROR @${user}: ${firstLine(error)}`)
             return 'failed'
         }
     }
@@ -60,7 +60,7 @@ export const sweep = async (timeline: Timeline, options: SweepOptions) => {
             try {
                 outcome = await processCell(cell)
             } catch (error) {
-                log(`ERROR reading a user cell: ${describe(error)}`)
+                log(`ERROR reading a user cell: ${firstLine(error)}`)
                 continue
             }
             if (outcome === 'duplicate') continue

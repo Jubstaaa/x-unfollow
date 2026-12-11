@@ -4,5 +4,10 @@
         "lib": ["ESNext", "DOM"],
         "types": ["bun"]
     },
-    "include": ["eslint.config.ts", "prettier.config.ts", "scripts"]
+    "include": [
+        ".dependency-cruiser.ts",
+        "eslint.config.ts",
+        "prettier.config.ts",
+        "scripts"
+    ]
 }
