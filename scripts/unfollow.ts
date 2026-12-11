@@ -1,10 +1,11 @@
 import type { BrowserContext, Locator, Page } from 'playwright'
 
 import { appendFileSync } from 'node:fs'
-import { setTimeout as sleep } from 'node:timers/promises'
 
-import { firstPage, LOG, openBrowser, rand } from './lib/browser'
-import { describe, ExitRun } from './lib/exit-run'
+import { firstPage, LOG, openBrowser } from './lib/browser'
+import { ExitRun, firstLine } from './lib/exit-run'
+import { parseLimit } from './lib/limit'
+import { pause } from './lib/pause'
 import {
     CONFIRM_SHEET,
     FOLLOW_BUTTON,
@@ -15,7 +16,7 @@ import {
 } from './lib/selectors'
 import { type Cell, sweep, type Timeline } from './lib/sweep'
 
-const DAILY_LIMIT = Number(process.env.LIMIT) || 150
+const DAILY_LIMIT = parseLimit(process.env.LIMIT)
 const MAX_STALE_SCROLLS = 5
 const MAX_CONSECUTIVE_FAILURES = 3
 
@@ -29,7 +30,10 @@ const goto = async (page: Page, url: string) => {
     try {
         await page.goto(url, { waitUntil: 'domcontentloaded' })
     } catch (error) {
-        throw new ExitRun(`ERROR: could not open ${url}: ${describe(error)}`, 1)
+        throw new ExitRun(
+            `ERROR: could not open ${url}: ${firstLine(error)}`,
+            1
+        )
     }
 }
 
@@ -57,7 +61,8 @@ const readHandle = async (page: Page) => {
 const unfollow = async (page: Page, cell: Locator) => {
     for (let attempt = 0; attempt < 3; attempt++) {
         const btn = cell.locator(UNFOLLOW_BUTTON)
-        if ((await btn.count()) === 0) return false
+        // On a retry, a missing button means the previous attempt went through late.
+        if ((await btn.count()) === 0) return attempt > 0
         const response = page
             .waitForResponse(
                 r =>
@@ -74,8 +79,10 @@ const unfollow = async (page: Page, cell: Locator) => {
             .waitFor({ timeout: 5000 })
             .then(() => true)
             .catch(() => false)
-        if (res?.ok() && flipped) return true
-        await sleep(rand(5000, 10000))
+        // X flips the button before the server answers and reverts it on a rejection, so a
+        // response that did arrive decides; without one (renamed endpoint, timeout) the flip does.
+        if (res ? res.ok() && flipped : flipped) return true
+        await pause(5000, 10000)
     }
     return false
 }
@@ -98,7 +105,7 @@ const toTimeline = (page: Page): Timeline => ({
         (await page.locator(USER_CELL).all()).map(cell => toCell(page, cell)),
     scroll: async () => {
         await page.mouse.wheel(0, 1400)
-        await sleep(rand(1200, 2500))
+        await pause(1200, 2500)
     },
 })
 
@@ -112,7 +119,7 @@ const run = async (ctx: BrowserContext) => {
         log,
         maxConsecutiveFailures: MAX_CONSECUTIVE_FAILURES,
         maxStaleScrolls: MAX_STALE_SCROLLS,
-        pauseAfterUnfollow: () => sleep(rand(3000, 8000)),
+        pauseAfterUnfollow: () => pause(3000, 8000),
     })
 }
 

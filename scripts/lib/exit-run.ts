@@ -7,5 +7,5 @@ export class ExitRun extends Error {
     }
 }
 
-export const describe = (error: unknown) =>
+export const firstLine = (error: unknown) =>
     (error instanceof Error ? error.message : String(error)).split('\n')[0]

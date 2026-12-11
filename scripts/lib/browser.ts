@@ -5,11 +5,8 @@ import { chromium } from 'playwright'
 
 const ROOT = join(import.meta.dirname, '..', '..')
 
-export const PROFILE = join(ROOT, 'browser-profile')
+const PROFILE = join(ROOT, 'browser-profile')
 export const LOG = join(ROOT, 'log.txt')
-
-export const rand = (min: number, max: number) =>
-    min + Math.random() * (max - min)
 
 export const openBrowser = (headless: boolean): Promise<BrowserContext> =>
     chromium.launchPersistentContext(PROFILE, {

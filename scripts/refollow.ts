@@ -1,7 +1,8 @@
-import { setTimeout as sleep } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 
-import { firstPage, openBrowser, rand } from './lib/browser'
+import { firstPage, openBrowser } from './lib/browser'
+import { firstLine } from './lib/exit-run'
+import { pause } from './lib/pause'
 import { PRIMARY_FOLLOW_BUTTON } from './lib/selectors'
 
 const { positionals: handles } = parseArgs({
@@ -29,12 +30,11 @@ try {
             await btn.click()
             console.log(`followed @${handle}`)
         } catch (error) {
-            const reason = error instanceof Error ? error.message : error
             console.error(
-                `no follow button for @${handle} (already following?): ${String(reason).split('\n')[0]}`
+                `no follow button for @${handle} (already following?): ${firstLine(error)}`
             )
         }
-        await sleep(rand(3000, 6000))
+        await pause(3000, 6000)
     }
 } finally {
     await ctx.close()
