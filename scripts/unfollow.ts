@@ -61,7 +61,6 @@ const readHandle = async (page: Page) => {
 const unfollow = async (page: Page, cell: Locator) => {
     for (let attempt = 0; attempt < 3; attempt++) {
         const btn = cell.locator(UNFOLLOW_BUTTON)
-        // On a retry, a missing button means the previous attempt went through late.
         if ((await btn.count()) === 0) return attempt > 0
         const response = page
             .waitForResponse(
@@ -79,8 +78,6 @@ const unfollow = async (page: Page, cell: Locator) => {
             .waitFor({ timeout: 5000 })
             .then(() => true)
             .catch(() => false)
-        // X flips the button before the server answers and reverts it on a rejection, so a
-        // response that did arrive decides; without one (renamed endpoint, timeout) the flip does.
         if (res ? res.ok() && flipped : flipped) return true
         await pause(5000, 10000)
     }

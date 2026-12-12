@@ -5,6 +5,5 @@ RUN apk add --no-cache git \
     && install -d -o bun -g bun /app/node_modules
 WORKDIR /app
 USER bun
-# The node_modules volume goes stale when the lockfile changes, so every start reinstalls; a no-op install takes milliseconds.
 ENTRYPOINT ["sh", "-c", "bun install --frozen-lockfile && exec \"$@\"", "--"]
 CMD ["bun", "run", "dev"]
