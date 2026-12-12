@@ -4,6 +4,7 @@ import { appendFileSync } from 'node:fs'
 
 import { firstPage, LOG, openBrowser } from './lib/browser'
 import { ExitRun, firstLine } from './lib/exit-run'
+import { handleFromHref, userCellXPath } from './lib/handle'
 import { parseLimit } from './lib/limit'
 import { pause } from './lib/pause'
 import {
@@ -60,8 +61,10 @@ const readHandle = async (page: Page) => {
 
 const unfollow = async (page: Page, cell: Locator) => {
     for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt > 0 && (await cell.locator(FOLLOW_BUTTON).count()) > 0)
+            return true
         const btn = cell.locator(UNFOLLOW_BUTTON)
-        if ((await btn.count()) === 0) return attempt > 0
+        if ((await btn.count()) !== 1) return false
         const response = page
             .waitForResponse(
                 r =>
@@ -70,36 +73,50 @@ const unfollow = async (page: Page, cell: Locator) => {
                 { timeout: 15000 }
             )
             .catch(() => null)
-        await btn.first().click()
-        await page.locator(CONFIRM_SHEET).click({ timeout: 10000 })
+        await btn.click()
+        await page
+            .locator(CONFIRM_SHEET)
+            .click({ timeout: 10000 })
+            .catch(() => {})
         const res = await response
+        if (res && !res.ok()) return false
         const flipped = await cell
             .locator(FOLLOW_BUTTON)
             .waitFor({ timeout: 5000 })
             .then(() => true)
             .catch(() => false)
-        if (res ? res.ok() && flipped : flipped) return true
+        if (flipped) return true
         await pause(5000, 10000)
     }
     return false
 }
 
-const toCell = (page: Page, cell: Locator): Cell => ({
-    canUnfollow: async () => (await cell.locator(UNFOLLOW_BUTTON).count()) > 0,
-    followsYou: async () => (await cell.locator(FOLLOWS_YOU).count()) > 0,
-    handle: async () => {
-        const href = await cell
-            .locator('a[role="link"]')
-            .first()
-            .getAttribute('href', { timeout: 3000 })
-        return href ? href.slice(1) : null
-    },
-    unfollow: () => unfollow(page, cell),
-})
+const toCell = (page: Page, handle: string): Cell => {
+    const cell = page.locator(userCellXPath(handle))
+    return {
+        canUnfollow: async () =>
+            (await cell.count()) === 1 &&
+            (await cell.locator(UNFOLLOW_BUTTON).count()) === 1,
+        followsYou: async () => (await cell.locator(FOLLOWS_YOU).count()) > 0,
+        handle: () => Promise.resolve(handle),
+        unfollow: () => unfollow(page, cell),
+    }
+}
 
 const toTimeline = (page: Page): Timeline => ({
-    cells: async () =>
-        (await page.locator(USER_CELL).all()).map(cell => toCell(page, cell)),
+    cells: async () => {
+        const hrefs = await page
+            .locator(USER_CELL)
+            .evaluateAll(cells =>
+                cells.map(cell =>
+                    cell.querySelector('a[role="link"]')?.getAttribute('href')
+                )
+            )
+        return hrefs.flatMap(href => {
+            const handle = handleFromHref(href)
+            return handle ? [toCell(page, handle)] : []
+        })
+    },
     scroll: async () => {
         await page.mouse.wheel(0, 1400)
         await pause(1200, 2500)
