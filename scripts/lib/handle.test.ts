@@ -21,7 +21,7 @@ describe('handleFromHref', () => {
 describe('userCellXPath', () => {
     it('anchors on the first link of the cell, not on any mention', () => {
         expect(userCellXPath('jack')).toBe(
-            'xpath=//*[@data-testid="UserCell"][(.//a[@role="link"])[1][@href="/jack"]]'
+            'xpath=//main//li[(.//a)[1][@href="/jack"]]'
         )
     })
 })

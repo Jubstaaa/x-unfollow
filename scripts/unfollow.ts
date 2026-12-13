@@ -8,12 +8,12 @@ import { handleFromHref, userCellXPath } from './lib/handle'
 import { parseLimit } from './lib/limit'
 import { pause } from './lib/pause'
 import {
-    CONFIRM_SHEET,
-    FOLLOW_BUTTON,
-    FOLLOWS_YOU,
-    PROFILE_LINK,
-    UNFOLLOW_BUTTON,
-    USER_CELL,
+    confirmUnfollow,
+    followButton,
+    followsYou,
+    profileLink,
+    unfollowButton,
+    userCells,
 } from './lib/selectors'
 import { type Cell, sweep, type Timeline } from './lib/sweep'
 
@@ -41,10 +41,10 @@ const goto = async (page: Page, url: string) => {
 
 const readHandle = async (page: Page) => {
     await goto(page, 'https://x.com/home')
-    const profileLink = page.locator(PROFILE_LINK)
+    const link = profileLink(page)
 
     try {
-        await profileLink.waitFor({ timeout: 30000 })
+        await link.waitFor({ timeout: 30000 })
     } catch {
         throw new ExitRun(
             'ERROR: no session or it expired: run `bun run login` and sign in again',
@@ -52,7 +52,7 @@ const readHandle = async (page: Page) => {
         )
     }
 
-    const href = await profileLink.getAttribute('href')
+    const href = await link.getAttribute('href')
 
     if (!href) {
         throw new ExitRun(
@@ -64,13 +64,13 @@ const readHandle = async (page: Page) => {
     return href.slice(1)
 }
 
-const unfollow = async (page: Page, cell: Locator) => {
+const unfollow = async (page: Page, cell: Locator, handle: string) => {
     for (let attempt = 0; attempt < 3; attempt++) {
-        if (attempt > 0 && (await cell.locator(FOLLOW_BUTTON).count()) > 0) {
+        if (attempt > 0 && (await followButton(cell, handle).count()) > 0) {
             return true
         }
 
-        const btn = cell.locator(UNFOLLOW_BUTTON)
+        const btn = unfollowButton(cell, handle)
 
         if ((await btn.count()) !== 1) {
             return false
@@ -86,8 +86,7 @@ const unfollow = async (page: Page, cell: Locator) => {
             .catch(() => null)
 
         await btn.click()
-        await page
-            .locator(CONFIRM_SHEET)
+        await confirmUnfollow(page)
             .click({ timeout: 10000 })
             .catch(() => {})
         const res = await response
@@ -96,8 +95,7 @@ const unfollow = async (page: Page, cell: Locator) => {
             return false
         }
 
-        const flipped = await cell
-            .locator(FOLLOW_BUTTON)
+        const flipped = await followButton(cell, handle)
             .waitFor({ timeout: 5000 })
             .then(() => true)
             .catch(() => false)
@@ -118,22 +116,18 @@ const toCell = (page: Page, handle: string): Cell => {
     return {
         canUnfollow: async () =>
             (await cell.count()) === 1 &&
-            (await cell.locator(UNFOLLOW_BUTTON).count()) === 1,
-        followsYou: async () => (await cell.locator(FOLLOWS_YOU).count()) > 0,
+            (await unfollowButton(cell, handle).count()) === 1,
+        followsYou: async () => (await followsYou(cell).count()) > 0,
         handle: () => Promise.resolve(handle),
-        unfollow: () => unfollow(page, cell),
+        unfollow: () => unfollow(page, cell, handle),
     }
 }
 
 const toTimeline = (page: Page): Timeline => ({
     cells: async () => {
-        const hrefs = await page
-            .locator(USER_CELL)
-            .evaluateAll(cells =>
-                cells.map(cell =>
-                    cell.querySelector('a[role="link"]')?.getAttribute('href')
-                )
-            )
+        const hrefs = await userCells(page).evaluateAll(cells =>
+            cells.map(cell => cell.querySelector('a')?.getAttribute('href'))
+        )
 
         return hrefs.flatMap(href => {
             const handle = handleFromHref(href)
@@ -152,7 +146,7 @@ const run = async (ctx: BrowserContext) => {
     const handle = await readHandle(page)
 
     await goto(page, `https://x.com/${handle}/following`)
-    await page.waitForSelector(USER_CELL, { timeout: 30000 })
+    await userCells(page).first().waitFor({ timeout: 30000 })
     await sweep(toTimeline(page), {
         limit: DAILY_LIMIT,
         log,
