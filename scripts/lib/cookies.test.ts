@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseCookieFile, resolveCookies } from './cookies'
-
-describe('parseCookieFile', () => {
-    it('reads key=value lines and skips blanks and comments', () => {
-        expect(
-            parseCookieFile('# note\nauth_token=abc=\n\n ct0 = xyz \nbad line')
-        ).toEqual({ auth_token: 'abc=', ct0: 'xyz' })
-    })
-})
+import { resolveCookies } from './cookies'
 
 describe('resolveCookies', () => {
     it('prefers the environment over the file', () => {
@@ -25,6 +17,15 @@ describe('resolveCookies', () => {
             authToken: 'a',
             ct0: 'b',
         })
+    })
+
+    it('reads key=value lines from the file and skips blanks and comments', () => {
+        expect(
+            resolveCookies(
+                {},
+                '# note\nauth_token=abc=\n\n ct0 = xyz \nbad line'
+            )
+        ).toEqual({ authToken: 'abc=', ct0: 'xyz' })
     })
 
     it('throws without an auth token', () => {
