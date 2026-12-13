@@ -6,6 +6,7 @@ import { chromium } from 'playwright'
 const ROOT = join(import.meta.dirname, '..', '..')
 
 const PROFILE = join(ROOT, 'browser-profile')
+
 export const LOG = join(ROOT, 'log.txt')
 
 export const openBrowser = (headless: boolean): Promise<BrowserContext> =>

@@ -23,6 +23,7 @@ const MAX_CONSECUTIVE_FAILURES = 3
 
 const log = (msg: string) => {
     const line = `${new Date().toISOString()} ${msg}`
+
     console.log(line)
     appendFileSync(LOG, line + '\n')
 }
@@ -41,6 +42,7 @@ const goto = async (page: Page, url: string) => {
 const readHandle = async (page: Page) => {
     await goto(page, 'https://x.com/home')
     const profileLink = page.locator(PROFILE_LINK)
+
     try {
         await profileLink.waitFor({ timeout: 30000 })
     } catch {
@@ -49,22 +51,31 @@ const readHandle = async (page: Page) => {
             1
         )
     }
+
     const href = await profileLink.getAttribute('href')
+
     if (!href) {
         throw new ExitRun(
             'ERROR: could not read the profile link; is the session logged in?',
             1
         )
     }
+
     return href.slice(1)
 }
 
 const unfollow = async (page: Page, cell: Locator) => {
     for (let attempt = 0; attempt < 3; attempt++) {
-        if (attempt > 0 && (await cell.locator(FOLLOW_BUTTON).count()) > 0)
+        if (attempt > 0 && (await cell.locator(FOLLOW_BUTTON).count()) > 0) {
             return true
+        }
+
         const btn = cell.locator(UNFOLLOW_BUTTON)
-        if ((await btn.count()) !== 1) return false
+
+        if ((await btn.count()) !== 1) {
+            return false
+        }
+
         const response = page
             .waitForResponse(
                 r =>
@@ -73,26 +84,37 @@ const unfollow = async (page: Page, cell: Locator) => {
                 { timeout: 15000 }
             )
             .catch(() => null)
+
         await btn.click()
         await page
             .locator(CONFIRM_SHEET)
             .click({ timeout: 10000 })
             .catch(() => {})
         const res = await response
-        if (res && !res.ok()) return false
+
+        if (res && !res.ok()) {
+            return false
+        }
+
         const flipped = await cell
             .locator(FOLLOW_BUTTON)
             .waitFor({ timeout: 5000 })
             .then(() => true)
             .catch(() => false)
-        if (flipped) return true
+
+        if (flipped) {
+            return true
+        }
+
         await pause(5000, 10000)
     }
+
     return false
 }
 
 const toCell = (page: Page, handle: string): Cell => {
     const cell = page.locator(userCellXPath(handle))
+
     return {
         canUnfollow: async () =>
             (await cell.count()) === 1 &&
@@ -112,8 +134,10 @@ const toTimeline = (page: Page): Timeline => ({
                     cell.querySelector('a[role="link"]')?.getAttribute('href')
                 )
             )
+
         return hrefs.flatMap(href => {
             const handle = handleFromHref(href)
+
             return handle ? [toCell(page, handle)] : []
         })
     },
@@ -126,6 +150,7 @@ const toTimeline = (page: Page): Timeline => ({
 const run = async (ctx: BrowserContext) => {
     const page = await firstPage(ctx)
     const handle = await readHandle(page)
+
     await goto(page, `https://x.com/${handle}/following`)
     await page.waitForSelector(USER_CELL, { timeout: 30000 })
     await sweep(toTimeline(page), {
@@ -138,10 +163,14 @@ const run = async (ctx: BrowserContext) => {
 }
 
 const ctx = await openBrowser(process.env.HEADFUL !== '1')
+
 try {
     await run(ctx)
 } catch (error) {
-    if (!(error instanceof ExitRun)) throw error
+    if (!(error instanceof ExitRun)) {
+        throw error
+    }
+
     log(error.message)
     process.exitCode = error.code
 } finally {

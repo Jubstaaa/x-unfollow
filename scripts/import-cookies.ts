@@ -29,6 +29,7 @@ const cookies = (() => {
     } catch (error) {
         console.error(error instanceof Error ? error.message : error)
         console.error(USAGE)
+
         return process.exit(1)
     }
 })()
@@ -61,6 +62,7 @@ try {
     ])
 
     const page = await firstPage(ctx)
+
     await page.goto('https://x.com/home', { waitUntil: 'domcontentloaded' })
 
     try {

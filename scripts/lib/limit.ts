@@ -6,8 +6,10 @@ const limitSchema = z.coerce.number().int().positive().default(DEFAULT_LIMIT)
 
 export const parseLimit = (value: string | undefined): number => {
     const result = limitSchema.safeParse(value || undefined)
+
     if (!result.success) {
         throw new Error(`LIMIT must be a positive whole number, got "${value}"`)
     }
+
     return result.data
 }
