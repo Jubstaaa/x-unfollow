@@ -14,9 +14,16 @@ const cellOf = (spec: Spec, unfollowed: string[]): Cell => ({
     followsYou: async () => spec.followsYou ?? false,
     handle: async () => spec.handle,
     unfollow: async () => {
-        if (spec.result === 'throw') throw new Error('boom')
-        if (spec.result === 'fail') return false
+        if (spec.result === 'throw') {
+            throw new Error('boom')
+        }
+
+        if (spec.result === 'fail') {
+            return false
+        }
+
         unfollowed.push(spec.handle)
+
         return true
     },
 })
@@ -41,6 +48,7 @@ const setup = (pages: Spec[][]) => {
         maxStaleScrolls: 5,
         pauseAfterUnfollow: async () => {},
     }
+
     return { logs, options, timeline, unfollowed }
 }
 
@@ -52,12 +60,14 @@ describe('sweep', () => {
         const { options, timeline, unfollowed } = setup([
             handles(['a', 'b', 'c', 'd', 'e']),
         ])
+
         await sweep(timeline, options)
         expect(unfollowed).toEqual(['a', 'b', 'c'])
     })
 
     it('stops after the stale scrolls on a repeating page', async () => {
         const { logs, options, timeline, unfollowed } = setup([handles(['a'])])
+
         await sweep(timeline, options)
         expect(unfollowed).toEqual(['a'])
         expect(logs.at(-1)).toContain('1 accounts scanned')
@@ -67,6 +77,7 @@ describe('sweep', () => {
         const { options, timeline, unfollowed } = setup([
             [{ followsYou: true, handle: 'friend' }, { handle: 'other' }],
         ])
+
         await sweep(timeline, options)
         expect(unfollowed).toEqual(['other'])
     })
@@ -83,6 +94,7 @@ describe('sweep', () => {
             () => null,
             (caught: unknown) => caught
         )
+
         expect(error).toBeInstanceOf(ExitRun)
         expect(error).toMatchObject({ code: 1 })
     })
@@ -96,6 +108,7 @@ describe('sweep', () => {
                 { handle: 'f' },
             ],
         ])
+
         await sweep(timeline, { ...options, limit: 10 })
         expect(unfollowed).toEqual(['c', 'f'])
     })

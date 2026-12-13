@@ -24,8 +24,10 @@ try {
         await page.goto(`https://x.com/${handle}`, {
             waitUntil: 'domcontentloaded',
         })
+
         try {
             const btn = page.locator(PRIMARY_FOLLOW_BUTTON).first()
+
             await btn.waitFor({ timeout: 15000 })
             await btn.click()
             console.log(`followed @${handle}`)
@@ -34,6 +36,7 @@ try {
                 `no follow button for @${handle} (already following?): ${firstLine(error)}`
             )
         }
+
         await pause(3000, 6000)
     }
 } finally {
