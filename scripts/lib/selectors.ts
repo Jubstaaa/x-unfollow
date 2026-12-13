@@ -1,7 +1,25 @@
-export const PROFILE_LINK = '[data-testid="AppTabBar_Profile_Link"]'
-export const USER_CELL = '[data-testid="UserCell"]'
-export const FOLLOWS_YOU = '[data-testid="userFollowIndicator"]'
-export const UNFOLLOW_BUTTON = '[data-testid$="-unfollow"]'
-export const FOLLOW_BUTTON = '[data-testid$="-follow"]'
-export const CONFIRM_SHEET = '[data-testid="confirmationSheetConfirm"]'
-export const PRIMARY_FOLLOW_BUTTON = `[data-testid="primaryColumn"] ${FOLLOW_BUTTON}`
+import type { Locator, Page } from 'playwright'
+
+type Scope = Locator | Page
+
+export const profileLink = (page: Page) =>
+    page
+        .getByRole('navigation')
+        .getByRole('link', { exact: true, name: 'Profile' })
+
+export const userCells = (page: Page) =>
+    page.getByRole('region', { name: 'Timeline' }).getByRole('listitem')
+
+export const followsYou = (cell: Locator) =>
+    cell.getByText('Follows you', { exact: true })
+
+export const unfollowButton = (scope: Scope, handle: string) =>
+    scope.getByRole('button', { exact: true, name: `Unfollow @${handle}` })
+
+export const followButton = (scope: Scope, handle: string) =>
+    scope.getByRole('button', { exact: true, name: `Follow @${handle}` })
+
+export const confirmUnfollow = (page: Page) =>
+    page
+        .getByRole('dialog')
+        .getByRole('button', { exact: true, name: 'Unfollow' })

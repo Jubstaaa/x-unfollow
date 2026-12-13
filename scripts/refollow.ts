@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util'
 import { firstPage, openBrowser } from './lib/browser'
 import { firstLine } from './lib/exit-run'
 import { pause } from './lib/pause'
-import { PRIMARY_FOLLOW_BUTTON } from './lib/selectors'
+import { followButton } from './lib/selectors'
 
 const { positionals: handles } = parseArgs({
     allowPositionals: true,
@@ -26,7 +26,7 @@ try {
         })
 
         try {
-            const btn = page.locator(PRIMARY_FOLLOW_BUTTON).first()
+            const btn = followButton(page.getByRole('main'), handle)
 
             await btn.waitFor({ timeout: 15000 })
             await btn.click()

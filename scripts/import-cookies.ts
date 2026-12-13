@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util'
 
 import { firstPage, openBrowser } from './lib/browser'
 import { resolveCookies } from './lib/cookies'
-import { PROFILE_LINK } from './lib/selectors'
+import { profileLink } from './lib/selectors'
 
 const USAGE =
     'Usage: X_AUTH_TOKEN=<auth_token> [X_CT0=<ct0>] bun run import-cookies\n   or: bun run import-cookies --file <path>   (lines: auth_token=..., ct0=...)'
@@ -66,7 +66,7 @@ try {
     await page.goto('https://x.com/home', { waitUntil: 'domcontentloaded' })
 
     try {
-        await page.waitForSelector(PROFILE_LINK, { timeout: 30000 })
+        await profileLink(page).waitFor({ timeout: 30000 })
         console.log('Session imported. unfollow.ts will now use this session.')
     } catch {
         console.error(
